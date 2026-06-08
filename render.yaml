@@ -1,0 +1,55 @@
+services:
+  # ── Python Agents Service ────────────────────────────────────────────────
+  - type: web
+    name: rfp-agents
+    runtime: python
+    rootDir: agents
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    plan: free
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false          # set manually in Render dashboard
+
+  # ── Node.js Backend ──────────────────────────────────────────────────────
+  - type: web
+    name: rfp-backend
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install --production
+    startCommand: node src/index.js
+    plan: free
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: JWT_SECRET
+        sync: false          # set manually in Render dashboard
+      - key: MONGO_URI
+        sync: false          # MongoDB Atlas connection string
+      - key: MONGO_DB_NAME
+        value: rfpagent
+      - key: AGENTS_SERVICE_URL
+        sync: false          # https://rfp-agents.onrender.com (after agents deploy)
+      - key: UPLOAD_DIR
+        value: /tmp/uploads
+      - key: MAX_FILE_SIZE_MB
+        value: 50
+
+  # ── React Frontend (Static Site — always on, no sleep) ──────────────────
+  - type: static
+    name: rfp-frontend
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: build
+    plan: free
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: REACT_APP_API_URL
+        sync: false          # https://rfp-backend.onrender.com/api
+      - key: REACT_APP_WS_URL
+        sync: false          # https://rfp-backend.onrender.com
